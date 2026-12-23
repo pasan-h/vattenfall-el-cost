@@ -1,0 +1,59 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Electricity cost",
+        "data": {
+          "consumption_statistic": "Hourly consumption statistic",
+          "transfer_fee_sensor": "Transfer fee sensor (SEK/kWh)",
+          "energy_tax_sensor": "Energy tax sensor (SEK/kWh)",
+          "fixed_fee_sensor": "Fixed grid fee sensor (SEK/year)",
+          "price_area": "Price area",
+          "markup_ore": "Supplier markup per kWh, excl. VAT",
+          "trading_fee_year": "Supplier yearly fee, excl. VAT",
+          "trading_fee_free_until": "Yearly fee waived until",
+          "rate_history": "Earlier rates (optional)"
+        },
+        "data_description": {
+          "consumption_statistic": "From Vattenfall Eldistribution: Hourly Consumption.",
+          "markup_ore": "All per-kWh additions on your supplier invoice, added together.",
+          "rate_history": "List of changes, excl. VAT, for example: - from: '2025-01-01' then transfer_fee: 0.33"
+        }
+      }
+    },
+    "error": {
+      "wrong_unit": "This sensor does not have the expected unit, or has no value yet.",
+      "bad_history": "Use a list with a from date and rate values only."
+    },
+    "abort": {
+      "single_instance_allowed": "Already set up."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Electricity cost",
+        "data": {
+          "consumption_statistic": "Hourly consumption statistic",
+          "transfer_fee_sensor": "Transfer fee sensor (SEK/kWh)",
+          "energy_tax_sensor": "Energy tax sensor (SEK/kWh)",
+          "fixed_fee_sensor": "Fixed grid fee sensor (SEK/year)",
+          "price_area": "Price area",
+          "markup_ore": "Supplier markup per kWh, excl. VAT",
+          "trading_fee_year": "Supplier yearly fee, excl. VAT",
+          "trading_fee_free_until": "Yearly fee waived until",
+          "rate_history": "Earlier rates (optional)"
+        },
+        "data_description": {
+          "consumption_statistic": "From Vattenfall Eldistribution: Hourly Consumption.",
+          "markup_ore": "All per-kWh additions on your supplier invoice, added together.",
+          "rate_history": "List of changes, excl. VAT, for example: - from: '2025-01-01' then transfer_fee: 0.33"
+        }
+      }
+    },
+    "error": {
+      "wrong_unit": "This sensor does not have the expected unit, or has no value yet.",
+      "bad_history": "Use a list with a from date and rate values only."
+    }
+  }
+}

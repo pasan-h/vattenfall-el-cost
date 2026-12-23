@@ -1,0 +1,20 @@
+{
+  "domain": "electricity_cost",
+  "name": "Electricity Cost for Vattenfall (Sweden)",
+  "after_dependencies": [
+    "vattenfall"
+  ],
+  "codeowners": [
+    "@pasan-h"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "recorder"
+  ],
+  "documentation": "https://github.com/pasan-h/vattenfall-el-cost",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/pasan-h/vattenfall-el-cost/issues",
+  "single_config_entry": true,
+  "version": "0.2.0"
+}

@@ -1,0 +1,19 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Private or local-only: invoices, screenshots, live checks, secrets, HA state
+/private/
+/live_check.py
+/tests/local_*
+*.pdf
+*.jpg
+*.jpeg
+*.zip
+.env*
+secrets.yaml
+.storage/
+*.db*
+*.log
