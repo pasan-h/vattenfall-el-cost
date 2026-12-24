@@ -13,6 +13,7 @@ CONF_MARKUP = "markup_ore"
 CONF_TRADING_FEE = "trading_fee_year"
 CONF_FREE_UNTIL = "trading_fee_free_until"
 CONF_HISTORY = "rate_history"
+CONF_BACKFILL = "update_readings"
 
 # Fee sensor settings, the rate they set and the unit they must have (incl. VAT).
 FEES = {

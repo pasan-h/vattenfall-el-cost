@@ -1,11 +1,11 @@
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "custom_components" / "electricity_cost"))
 
-from calc import build_rates, hourly_costs, month_summary, rates_for  # noqa: E402
+from calc import backfill_range, build_rates, hourly_costs, month_summary, rates_for  # noqa: E402
 
 ZONE = ZoneInfo("Europe/Stockholm")
 RATES = [
@@ -68,5 +68,32 @@ assert rates_for(rates, "2027-02-01")["transfer_fee"] == 0.4
 # A reduced regional tax keeps its reduction in earlier years.
 north = build_rates([{**seen[0], "energy_tax": 0.264}], 0, 0, None, [])
 assert abs(rates_for(north, "2025-06-01")["energy_tax"] - (0.439 - 0.096)) < 1e-9
+
+
+def hour(year, month, day, hour_=23):
+    return datetime(year, month, day, hour_, tzinfo=ZONE).timestamp()
+
+
+def days(last, reading, today):
+    return backfill_range(last, reading, ZONE, today)
+
+
+# Readings to fetch: nothing when the statistic has them, else at least four days.
+today = date(2026, 12, 24)
+assert days(hour(2026, 12, 23), hour(2026, 12, 23), today) is None
+assert days(hour(2026, 12, 22), hour(2026, 12, 23), today) == (date(2026, 12, 20), date(2026, 12, 23))
+# A long outage starts from the last day in the statistic, across months.
+assert days(hour(2026, 11, 23), hour(2026, 12, 23), today) == (date(2026, 11, 23), date(2026, 12, 23))
+# The rest of a day that was published in part.
+assert days(hour(2026, 12, 23, 11), hour(2026, 12, 23), today) == (date(2026, 12, 20), date(2026, 12, 23))
+# Hours from today cannot be fetched yet, so they neither count nor extend the range.
+assert days(hour(2026, 12, 23), hour(2026, 12, 24, 9), today) is None
+assert days(hour(2026, 12, 22), hour(2026, 12, 24, 9), today) == (date(2026, 12, 20), date(2026, 12, 23))
+# The 23 and 25-hour days end at their own last hour.
+for changed in (date(2026, 3, 29), date(2026, 10, 25)):
+    last_hour = hour(changed.year, changed.month, changed.day)
+    after = changed + timedelta(days=1)
+    assert days(last_hour, last_hour + 3600, after) is None
+    assert days(last_hour - 3600, last_hour, after) == (changed - timedelta(days=3), changed)
 
 print("all checks passed")

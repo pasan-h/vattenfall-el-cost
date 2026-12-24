@@ -4,12 +4,14 @@ import asyncio
 from datetime import datetime, timedelta, timezone
 import logging
 import os
+from pathlib import Path
 import sys
 import traceback
+from types import MappingProxyType
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
-from homeassistant import bootstrap, core, loader
+from homeassistant import bootstrap, config_entries, core, loader
 from homeassistant.components.energy import data as energy, validate
 from homeassistant.components.recorder import get_instance, statistics
 from homeassistant.components.recorder.models import StatisticMeanType
@@ -20,6 +22,67 @@ ZONE = ZoneInfo("Europe/Stockholm")
 SOURCE = "vattenfall:hourly_consumption_test"
 COST = "electricity_cost:grid"
 
+# Stands in for the Vattenfall integration: its action writes one day of 1 kWh hours.
+STUB = '''
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+from homeassistant.components.recorder.models import StatisticMeanType
+from homeassistant.components.recorder.statistics import async_add_external_statistics
+from homeassistant.exceptions import HomeAssistantError
+
+calls = []
+fail = False
+
+
+async def async_setup_entry(hass, entry):
+    async def backfill(call):
+        calls.append(dict(call.data))
+        if fail:
+            raise HomeAssistantError("test failure")
+        end = datetime.fromisoformat(call.data["end_date"])
+        start = end.replace(tzinfo=ZoneInfo("Europe/Stockholm")).astimezone(timezone.utc)
+        before = 100 + 24 * (end.day - 1)
+        async_add_external_statistics(
+            hass,
+            {
+                "has_sum": True,
+                "mean_type": StatisticMeanType.NONE,
+                "name": "Vattenfall Hourly Consumption TEST",
+                "source": "vattenfall",
+                "statistic_id": "vattenfall:hourly_consumption_test",
+                "unit_class": "energy",
+                "unit_of_measurement": "kWh",
+            },
+            [
+                {"start": start + timedelta(hours=i), "state": 1, "sum": before + i + 1}
+                for i in range(24)
+            ],
+        )
+
+    hass.services.async_register("vattenfall", "backfill", backfill)
+    return True
+
+
+async def async_unload_entry(hass, entry):
+    hass.services.async_remove("vattenfall", "backfill")
+    return True
+'''
+
+
+def write_stub():
+    folder = Path("/config/custom_components/vattenfall")
+    folder.mkdir()
+    (folder / "__init__.py").write_text(STUB)
+    (folder / "config_flow.py").write_text(
+        "from homeassistant.config_entries import ConfigFlow\n\n\n"
+        "class Flow(ConfigFlow, domain='vattenfall'):\n    VERSION = 1\n    MINOR_VERSION = 2\n"
+    )
+    (folder / "manifest.json").write_text(
+        '{"domain": "vattenfall", "name": "Vattenfall", "version": "0.0.1",'
+        ' "codeowners": [], "documentation": "https://example.com", "iot_class": "calculated"}'
+    )
+
 
 async def settle(hass):
     for _ in range(3):
@@ -27,7 +90,97 @@ async def settle(hass):
         await get_instance(hass).async_block_till_done()
 
 
+async def check_backfill(hass, entry, chosen, settings):
+    """New readings are fetched once, and only for the matching, loaded entry."""
+    source = config_entries.ConfigEntry(
+        version=1, minor_version=2, domain="vattenfall", title="Grid", source="user",
+        data={"metering_point_id": "TEST"}, options={}, unique_id="TEST",
+        discovery_keys=MappingProxyType({}), subentries_data=None,
+    )
+    await hass.config_entries.async_add(source)
+    assert source.state.value == "loaded", source.state
+    import custom_components.vattenfall as stub
+
+    registry = er.async_get(hass)
+    for entity_id in chosen.values():
+        registry.async_update_entity(entity_id, config_entry_id=source.entry_id)
+    sensor = registry.async_get_or_create(
+        "sensor", "vattenfall", f"{source.entry_id}_latest_reading", config_entry=source
+    ).entity_id
+
+    async def publish(day):
+        reading = datetime(2026, 12, day, 23, tzinfo=ZONE).astimezone(timezone.utc)
+        hass.states.async_set(sensor, reading.isoformat())
+        await settle(hass)
+
+    async def update():
+        await entry.runtime_data.async_update()
+        await settle(hass)
+
+    async def december():
+        rows = await get_instance(hass).async_add_executor_job(
+            statistics.statistics_during_period,
+            hass, datetime(2026, 12, 1, tzinfo=ZONE), None, {COST}, "hour", None, {"change"},
+        )
+        return [row["change"] for row in rows.get(COST, [])]
+
+    # Reload so that the reading sensor is tracked: its change alone starts the update.
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await settle(hass)
+    assert stub.calls == []
+    await publish(1)
+    print("Backfill calls:", stub.calls)
+    assert stub.calls == [{
+        "start_date": "2026-11-28", "end_date": "2026-12-01",
+        "mode": "hourly", "entry_id": source.entry_id,
+    }]
+    costs = await december()
+    want = (24 * (1.0 + 0.2 + 0.36 + 0.3) + 2600 / 365) * 1.25
+    print("New day cost:", len(costs), round(sum(costs), 2), "expected", round(want, 2))
+    assert len(costs) == 24 and abs(sum(costs) - want) < 0.01
+    await update()
+    assert len(stub.calls) == 1
+
+    # A failure keeps the figures, and the next run tries again.
+    stub.fail = True
+    await publish(2)
+    assert len(stub.calls) == 2 and len(await december()) == 24
+    assert hass.states.get("sensor.electricity_cost_this_month").state != "unavailable"
+    stub.fail = False
+    await update()
+    assert len(stub.calls) == 3 and len(await december()) == 48
+
+    # Vattenfall not loaded, or its sensor unavailable.
+    assert await hass.config_entries.async_unload(source.entry_id)
+    await publish(3)
+    assert len(stub.calls) == 3
+    assert await hass.config_entries.async_setup(source.entry_id)
+    hass.states.async_set(sensor, "unavailable")
+    await update()
+    assert len(stub.calls) == 3
+
+    # The entry belongs to another meter than the chosen statistic.
+    hass.config_entries.async_update_entry(source, data={"metering_point_id": "OTHER"})
+    await publish(3)
+    assert len(stub.calls) == 3
+    hass.config_entries.async_update_entry(source, data={"metering_point_id": "TEST"})
+
+    # Switched off, then on again.
+    options = hass.config_entries.options
+    for enabled, calls in ((False, 3), (True, 4)):
+        form = await options.async_init(entry.entry_id)
+        result = await options.async_configure(
+            form["flow_id"], {**settings, "update_readings": enabled}
+        )
+        assert result["type"] == "create_entry", result
+        await settle(hass)
+        assert len(stub.calls) == calls, (enabled, stub.calls)
+    assert len(await december()) == 72
+    print("Backfill: checks passed")
+
+
 async def run():
+    write_stub()
     hass = core.HomeAssistant("/config")
     loader.async_setup(hass)
     hass.config.skip_pip = True
@@ -174,6 +327,7 @@ async def run():
         await settle(hass)
         print("Reload:", entry.state.value)
         assert entry.state.value == "loaded"
+        await check_backfill(hass, entry, chosen, changed)
     await hass.async_stop()
 
 

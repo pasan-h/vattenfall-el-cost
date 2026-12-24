@@ -12,12 +12,14 @@
           "markup_ore": "Supplier markup per kWh, excl. VAT",
           "trading_fee_year": "Supplier yearly fee, excl. VAT",
           "trading_fee_free_until": "Yearly fee waived until",
-          "rate_history": "Earlier rates (optional)"
+          "rate_history": "Earlier rates (optional)",
+          "update_readings": "Keep hourly readings up to date"
         },
         "data_description": {
           "consumption_statistic": "From Vattenfall Eldistribution: Hourly Consumption.",
           "markup_ore": "All per-kWh additions on your supplier invoice, added together.",
-          "rate_history": "List of changes, excl. VAT, for example: - from: '2025-01-01' then transfer_fee: 0.33"
+          "rate_history": "List of changes, excl. VAT, for example: - from: '2025-01-01' then transfer_fee: 0.33",
+          "update_readings": "Asks the Vattenfall integration to add new hourly readings to the statistic when they are published."
         }
       }
     },
@@ -42,12 +44,14 @@
           "markup_ore": "Supplier markup per kWh, excl. VAT",
           "trading_fee_year": "Supplier yearly fee, excl. VAT",
           "trading_fee_free_until": "Yearly fee waived until",
-          "rate_history": "Earlier rates (optional)"
+          "rate_history": "Earlier rates (optional)",
+          "update_readings": "Keep hourly readings up to date"
         },
         "data_description": {
           "consumption_statistic": "From Vattenfall Eldistribution: Hourly Consumption.",
           "markup_ore": "All per-kWh additions on your supplier invoice, added together.",
-          "rate_history": "List of changes, excl. VAT, for example: - from: '2025-01-01' then transfer_fee: 0.33"
+          "rate_history": "List of changes, excl. VAT, for example: - from: '2025-01-01' then transfer_fee: 0.33",
+          "update_readings": "Asks the Vattenfall integration to add new hourly readings to the statistic when they are published."
         }
       }
     },

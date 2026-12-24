@@ -12,7 +12,11 @@ contract in Sweden. It is not suitable for hourly or quarter-hour priced, or fix
 - Home Assistant Core 2026.12.3 or later, with Recorder.
 - The [Vattenfall integration](https://github.com/NicklasWallgren/ha-vattenfall), signed in with a
   **Vattenfall Eldistribution** account. Check that it shows hourly consumption and the transfer
-  fee, energy tax and fixed fee sensors.
+  fee, energy tax and fixed fee sensors. Version 0.12.0 or later is needed to keep the hourly
+  readings up to date.
+- Your consumption history, imported once: run the action `vattenfall.backfill` under
+  **Settings → Tools → Actions** with your earliest date, yesterday, and mode `hourly`. This
+  creates the hourly statistic.
 - A recent supplier invoice, for your markup and yearly fee.
 
 ## Install with Marketplace
@@ -42,8 +46,19 @@ as long as they have the same units.
 | Supplier yearly fee | SEK/year excluding VAT ("Årsavgift") |
 | Yearly fee waived until | Last day of a discount, if you have one |
 | Earlier rates | Optional, see below |
+| Keep hourly readings up to date | On by default, see below |
 
 Change any of these later with **Configure** on the integration.
+
+### Hourly readings
+
+The Vattenfall integration updates its sensors by itself, but only adds hourly readings to the
+statistic when its `vattenfall.backfill` action runs. With **Keep hourly readings up to date** on,
+this integration runs that action when Vattenfall has published newer hours, normally once a day,
+and then updates the cost. It fetches at least the last four days, and everything missing since the
+last reading after a longer break. You need no automation for this.
+
+It works when the fee sensors and the statistic come from the same Vattenfall entry.
 
 ## Add the cost to the Energy dashboard
 
@@ -103,6 +118,9 @@ only the date and price area. Consumption and settings stay in Home Assistant.
 
 ## Troubleshooting
 
+- **Hourly readings stop at an old day:** check that the Vattenfall sensor
+  `Latest consumption reading` is newer, and check the log for `Could not update the hourly
+  readings`. It is retried hourly.
 - **Sensors unavailable:** check that the three fee sensors have values, then wait or reload the
   integration.
 - **No cost in the Energy dashboard:** check the log for `No spot price`. It is retried hourly.

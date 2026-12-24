@@ -29,7 +29,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         entry.async_create_background_task(hass, updater.async_update(), DOMAIN)
 
     @callback
-    def fee_changed(_event: Event) -> None:
+    def sensor_changed(_event: Event) -> None:
         run()
 
     @callback
@@ -42,11 +42,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     entry.async_on_unload(async_at_started(hass, started))
     entry.async_on_unload(async_track_time_interval(hass, hourly, timedelta(hours=1)))
-    entry.async_on_unload(
-        async_track_state_change_event(
-            hass, [updater.conf[key] for key in FEES], fee_changed
-        )
-    )
+    tracked = [updater.conf[key] for key in FEES]
+    if reading := updater.reading_sensor():
+        tracked.append(reading)
+    entry.async_on_unload(async_track_state_change_event(hass, tracked, sensor_changed))
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     return True
 

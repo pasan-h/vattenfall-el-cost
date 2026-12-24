@@ -97,6 +97,22 @@ def month_summary(
     }
 
 
+def backfill_range(
+    last_ts: float, reading_ts: float, zone: tzinfo, today: date
+) -> tuple[date, date] | None:
+    """Days to fetch when Vattenfall has newer hours than the statistic, else None.
+
+    Only whole days before `today` can be fetched. At least four days are, so that
+    corrected or late hours are picked up too.
+    """
+    midnight = datetime(today.year, today.month, today.day, tzinfo=zone).timestamp()
+    through = min(reading_ts, midnight - 3600)
+    if last_ts >= through:
+        return None
+    end = datetime.fromtimestamp(through, zone).date()
+    return min(datetime.fromtimestamp(last_ts, zone).date(), end - timedelta(days=3)), end
+
+
 # Swedish energy tax per kWh excluding VAT, by calendar year.
 ENERGY_TAX = {2022: 0.360, 2023: 0.392, 2024: 0.428, 2025: 0.439, 2026: 0.360}
 ALWAYS = "2000-01-01"

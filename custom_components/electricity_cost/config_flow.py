@@ -12,6 +12,7 @@ from homeassistant.helpers import entity_registry as er, selector
 from .const import (
     AREAS,
     CONF_AREA,
+    CONF_BACKFILL,
     CONF_CONSUMPTION,
     CONF_FREE_UNTIL,
     CONF_HISTORY,
@@ -93,6 +94,9 @@ async def _schema(hass: HomeAssistant, current: dict) -> vol.Schema:
             field(vol.Required, CONF_TRADING_FEE, 0): number("SEK/year"),
             field(vol.Optional, CONF_FREE_UNTIL): selector.DateSelector(),
             field(vol.Optional, CONF_HISTORY): selector.ObjectSelector(),
+            vol.Optional(
+                CONF_BACKFILL, default=current.get(CONF_BACKFILL, True)
+            ): selector.BooleanSelector(),
         }
     )
 
